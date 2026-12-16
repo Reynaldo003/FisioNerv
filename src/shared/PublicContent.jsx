@@ -30,12 +30,12 @@ export function PublicContentProvider({ children }) {
         const list = Array.isArray(data) ? data : data.results || [];
         const roles = { admin: "Fisioterapeuta", fisioterapeuta: "Fisioterapeuta", practicante: "Practicante", nutriologo: "Nutriólogo", dentista: "Dentista", terapeuta: "Terapeuta" };
         const roleOrder = { admin: 0, fisioterapeuta: 1, terapeuta: 2, nutriologo: 3, dentista: 4, practicante: 5 };
-        const mapped = list.filter((person) => person.is_active !== false && (person.rol_base_out || person.rol_out) !== "practicante").sort((a, b) => (roleOrder[a.rol_out] ?? 6) - (roleOrder[b.rol_out] ?? 6)).map((person) => ({
+        const mapped = list.filter((person) => person.is_active !== false && (person.role || person.rol_base_out || person.rol_out) !== "practicante").sort((a, b) => (roleOrder[a.role || a.rol_out] ?? 6) - (roleOrder[b.role || b.rol_out] ?? 6)).map((person) => ({
           id: person.id,
-          name: `${person.first_name || ""} ${person.last_name || ""}`.trim() || person.username,
-          role: roles[person.rol_out] || "Colaborador",
-          photo: person.foto_url || null,
-          bio: person.descripcion_out || "Acompañamiento en terapia y seguimiento durante tu proceso de rehabilitación.",
+          name: person.full_name || `${person.first_name || ""} ${person.last_name || ""}`.trim(),
+          role: roles[person.role || person.rol_out] || "Colaborador",
+          photo: person.photo_url || person.foto_url || null,
+          bio: person.description || person.descripcion_out || "Acompañamiento en terapia y seguimiento durante tu proceso de rehabilitación.",
         }));
         if (!controller.signal.aborted) setTeam(mapped.length ? mapped : [therapist]);
       } catch {

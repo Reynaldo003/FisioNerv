@@ -1466,10 +1466,6 @@ export function AgendaView({
   }, []);
 
   useEffect(() => {
-    if (isMobile) setViewMode("day");
-  }, [isMobile]);
-
-  useEffect(() => {
     if (isProfessional && myUserId) {
       setSelectedProfessionalId?.(myUserId);
     }
@@ -2178,17 +2174,16 @@ export function AgendaView({
                       {!isMobile && (
                         <button
                           type="button"
-                          onClick={() =>
-                            onOpenBlockModal?.({
-                              date: keyDate,
-                              startTime: "08:00",
-                              endTime: "09:00",
-                              professionalId:
-                                selectedProfessionalId ||
-                                myUserId ||
-                                professionals?.[0]?.id ||
-                                null,
-                            })
+                           onClick={() =>
+                             onOpenBlockModal?.({
+                               date: keyDate,
+                               startTime: currentDate.getDay() === 6 ? "10:00" : "08:00",
+                               endTime: currentDate.getDay() === 6 ? "11:00" : "09:00",
+                               professionalId:
+                                 selectedProfessionalId ||
+                                 (isProfessional ? myUserId : null) ||
+                                 null,
+                             })
                           }
                           className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
@@ -2257,12 +2252,11 @@ export function AgendaView({
                           <button
                             key={mode}
                             type="button"
-                            disabled={isMobile && mode !== "day"}
                             onClick={() => setViewMode(mode)}
                             className={`h-8 rounded-lg px-3 text-[11px] font-bold transition ${viewMode === mode
                               ? "bg-white text-blue-700 shadow-sm"
                               : "text-slate-500 hover:text-slate-800"
-                              } disabled:hidden`}
+                              }`}
                           >
                             {label}
                           </button>
@@ -2521,7 +2515,8 @@ export function AgendaView({
                     )}
 
                     {viewMode === "month" && (
-                      <div className="p-4">
+                      <div className="overflow-x-auto p-4">
+                        <div className="min-w-[700px]">
                         <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                           {[
                             "Lun",
@@ -2582,6 +2577,7 @@ export function AgendaView({
                               </button>
                             );
                           })}
+                        </div>
                         </div>
                       </div>
                     )}

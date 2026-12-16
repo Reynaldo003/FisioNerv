@@ -67,7 +67,7 @@ export function BlockTimeModal({ preset, onClose, onSave }) {
         if (!String(form.motivo || "").trim()) return false;
         if (!form.date) return false;
         if (!form.startTime || !form.endTime) return false;
-        return true;
+        return form.startTime < form.endTime;
     }, [form]);
 
     const submit = async (e) => {
@@ -110,7 +110,7 @@ export function BlockTimeModal({ preset, onClose, onSave }) {
                             Bloquear horario
                         </h2>
                         <p className="text-xs text-slate-500">
-                            {form.date} · {form.startTime} – {form.endTime}
+                            {form.date} · {form.startTime} – {form.endTime} · {preset?.professionalId ? "Un profesional" : "Todos los profesionales"}
                         </p>
                     </div>
 

@@ -147,6 +147,14 @@ async function readJson(response) {
     }
 }
 
+function errorText(data, fallback) {
+    if (typeof data?.detail === "string") return data.detail;
+    const first = data && Object.values(data)[0];
+    if (Array.isArray(first)) return String(first[0] || fallback);
+    if (typeof first === "string") return first;
+    return fallback;
+}
+
 function normalizePhoneMX(raw) {
     const digits = String(raw || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -304,7 +312,7 @@ function MobileMenu({
     if (!open) return null;
 
     return (
-        <PortalModal onClose={onClose} etiqueta="Menú principal" className="lg:hidden">
+        <PortalModal onClose={onClose} etiqueta="Menú principal" className="fisionerv-mobile-menu lg:hidden">
             <button
                 type="button"
                 tabIndex={-1}
@@ -312,7 +320,7 @@ function MobileMenu({
                 className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
                 onClick={onClose}
             />
-            <aside className="absolute left-0 top-0 flex h-full w-[88%] max-w-[330px] flex-col bg-[#061a38] text-white shadow-2xl">
+            <aside className="fisionerv-mobile-menu-panel absolute left-0 top-0 flex h-full w-[88%] max-w-[330px] flex-col bg-[#061a38] text-white shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
                     <div className="flex items-center gap-3">
                         <BrandLogo compact />
@@ -325,7 +333,7 @@ function MobileMenu({
                         <X className="h-4 w-4" />
                     </button>
                 </div>
-                <nav className="min-h-0 flex-1 overflow-y-auto p-3 pt-5">
+                <nav className="fisionerv-mobile-menu-scroll min-h-0 flex-1 overflow-y-auto p-3 pt-5">
                     <div className="space-y-1.5">
                         {tabs.map(tab => (
                             <NavItem
@@ -515,6 +523,7 @@ export default function Administrativa() {
             setAppointments(prev =>
                 prev.map(item => String(item.id) === String(appt.id) ? appt : item).sort(sortAppointments)
             );
+            window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
             return saved;
         } catch {
             return null;
@@ -597,8 +606,11 @@ export default function Administrativa() {
     }
 
     async function handleSaveBlockTime(form) {
-        if (!form.professionalId) {
-            showInfo("Selecciona un profesional para bloquear.", "Validación");
+        const professionalIds = form.professionalId
+            ? [form.professionalId]
+            : professionals.map(professional => professional.id).filter(Boolean);
+        if (!professionalIds.length) {
+            showInfo("No hay profesionales disponibles para bloquear.", "Validación");
             return;
         }
 
@@ -610,28 +622,46 @@ export default function Administrativa() {
             })
             : [form.date];
 
+        let creados = 0;
         try {
             for (const date of dates) {
-                const response = await apiFetch("/api/bloqueos/", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        profesional: form.professionalId,
-                        fecha: date,
-                        hora_inicio: `${String(form.startTime || "08:00").slice(0, 5)}:00`,
-                        hora_termina: `${String(form.endTime || "09:00").slice(0, 5)}:00`,
-                        motivo: String(form.motivo || "").trim()
-                    })
-                });
-                const data = await readJson(response);
-                if (!response.ok) throw new Error(data?.detail || "No se pudo crear el bloqueo.");
+                for (const professionalId of professionalIds) {
+                    const startTime = String(form.startTime || "08:00").slice(0, 5);
+                    const endTime = String(form.endTime || "09:00").slice(0, 5);
+                    const yaExiste = appointments.some(item => (
+                        item._type === "bloqueo" &&
+                        String(item.professionalId) === String(professionalId) &&
+                        item.date === date &&
+                        item.time === startTime &&
+                        item.endTime === endTime
+                    ));
+                    if (yaExiste) continue;
+                    const response = await apiFetch("/api/bloqueos/", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            profesional: professionalId,
+                            fecha: date,
+                            hora_inicio: `${startTime}:00`,
+                            hora_termina: `${endTime}:00`,
+                            motivo: String(form.motivo || "").trim()
+                        })
+                    });
+                    const data = await readJson(response);
+                    if (!response.ok) throw new Error(errorText(data, "No se pudo crear el bloqueo."));
+                    creados += 1;
+                }
             }
 
             setBlockOpen(false);
             setBlockPreset(null);
             await loadAgendaData();
         } catch (error) {
-            showInfo(error.message || "No se pudo crear el bloqueo.", "Bloqueo");
+            if (creados) await loadAgendaData();
+            const detalle = creados
+                ? `Se crearon ${creados} bloqueo(s) antes del error. ${error.message || "Revisa los conflictos e intenta nuevamente."}`
+                : error.message || "No se pudo crear el bloqueo.";
+            showInfo(detalle, creados ? "Guardado parcial" : "Bloqueo");
         }
     }
 
@@ -715,12 +745,7 @@ export default function Administrativa() {
 
             const data = await readJson(response);
             if (!response.ok) {
-                const first = data && Object.values(data)[0];
-                throw new Error(
-                    data?.detail ||
-                    (Array.isArray(first) ? first[0] : first) ||
-                    "No se pudo guardar la cita."
-                );
+                throw new Error(errorText(data, "No se pudo guardar la cita."));
             }
 
             if (data?.id) {
@@ -734,6 +759,7 @@ export default function Administrativa() {
                 await loadAgendaData();
             }
 
+            window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
             return data;
         } catch (error) {
             showInfo(error.message || "No se pudo guardar la cita.", "Cita");

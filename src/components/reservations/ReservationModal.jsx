@@ -242,10 +242,15 @@ function orderServices(services) {
   return [...services].sort((a, b) => {
     const aName = normalizeServiceName(a?.nombre);
     const bName = normalizeServiceName(b?.nombre);
-    const aPreferred = aName === "sesiones subsecuentes" || (aName.includes("sesion") && aName.includes("subsecuente"));
-    const bPreferred = bName === "sesiones subsecuentes" || (bName.includes("sesion") && bName.includes("subsecuente"));
-    if (aPreferred !== bPreferred) return aPreferred ? -1 : 1;
-    return aName.localeCompare(bName, "es");
+    const rank = (name) => {
+      if (["sesion subsecuente", "sesiones subsecuentes"].includes(name)) return 0;
+      if (name.includes("sesion") && name.includes("subsecuente")) return 1;
+      return 2;
+    };
+    const difference = rank(aName) - rank(bName);
+    if (difference) return difference;
+    const byName = aName.localeCompare(bName, "es");
+    return byName || Number(a?.id || 0) - Number(b?.id || 0);
   });
 }
 
@@ -332,7 +337,7 @@ function MessageModal({ open, title, message, onClose }) {
 function buildInitialForm({ appointment, preset, today }) {
   const initialTime = appointment?.time ?? preset?.time ?? "08:00";
 
-  const price = appointment?.price ? String(Number(appointment.price)) : "";
+  const price = appointment?.price != null ? String(Number(appointment.price)) : "";
 
   return {
     id: appointment?.id ?? null,
@@ -386,7 +391,6 @@ function buildInitialForm({ appointment, preset, today }) {
 export function ReservationModal({
   appointment,
   preset,
-  appointments,
   onClose,
   onSave,
   onDelete,
@@ -403,6 +407,7 @@ export function ReservationModal({
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedWithPending, setSavedWithPending] = useState(false);
 
   const [form, setForm] = useState(() =>
     buildInitialForm({
@@ -446,6 +451,7 @@ export function ReservationModal({
     setLastPaymentId(null);
     setPaymentsLoading(Boolean(appointment?.id));
     setPaymentsError(false);
+    setSavedWithPending(false);
     originalPaymentsRef.current = [];
   }, [appointment?.id, preset?.date, preset?.time, preset?.professionalId]);
 
@@ -519,7 +525,9 @@ export function ReservationModal({
         // cuando el usuario no tiene permiso (especialmente practicante).
         const patientList = normalizeList(patientsData).map((patient) => {
           if (puedeVerContacto) return patient;
-          const { telefono, correo, ...sinContacto } = patient;
+          const sinContacto = { ...patient };
+          delete sinContacto.telefono;
+          delete sinContacto.correo;
           return sinContacto;
         });
 
@@ -538,9 +546,7 @@ export function ReservationModal({
             serviceList.find(
               (item) =>
                 Number(item.id) === Number(serviceId)
-            ) ||
-            serviceList[0] ||
-            null;
+            ) || (!current.id ? serviceList[0] : null);
 
           /*
            * Cuando estamos editando una cita, appointment solamente
@@ -586,21 +592,21 @@ export function ReservationModal({
           return {
             ...current,
 
-            serviceId: service?.id ?? serviceId,
+            serviceId: service?.id ?? current.serviceId ?? serviceId,
             professionalId,
 
-            endTime: addMinutesToTime(
+            endTime: service ? addMinutesToTime(
               current.time || "08:00",
               duration
-            ),
+            ) : current.endTime,
 
             price:
-              current.price === ""
+              !current.id && current.price === ""
                 ? String(servicePrice)
                 : current.price,
 
             montoFacturado:
-              current.montoFacturado === ""
+              !current.id && current.montoFacturado === ""
                 ? String(servicePrice)
                 : current.montoFacturado,
 
@@ -743,13 +749,12 @@ export function ReservationModal({
     [services, form.serviceId],
   );
 
-  const selectedProfessional = useMemo(
-    () =>
-      professionals.find(
-        (professional) =>
-          Number(professional.id) === Number(form.professionalId),
-      ),
-    [professionals, form.professionalId],
+  const canonicalSubsequentService = useMemo(
+    () => services.find((service) =>
+      ["sesion subsecuente", "sesiones subsecuentes"].includes(
+        normalizeServiceName(service?.nombre),
+      )),
+    [services],
   );
 
   const selectedPatientRecord = useMemo(
@@ -1353,9 +1358,30 @@ export function ReservationModal({
           savedBase?.paciente ?? savedBase?.patientId ?? form.patientId;
 
         for (const date of dates) {
+          const useSubsequent =
+            normalizeServiceName(selectedService?.nombre).includes("valoracion") &&
+            canonicalSubsequentService;
+          const repeatedService = useSubsequent
+            ? canonicalSubsequentService
+            : selectedService;
+          const repeatedPrice = Number(
+            repeatedService?.precio ?? form.price ?? 0,
+          );
           const repetida = await onSave?.({
             ...buildPayload(date, true),
             patientId,
+            serviceId: repeatedService?.id ?? form.serviceId,
+            endTime: addMinutesToTime(
+              form.time,
+              durationToMinutes(
+                repeatedService?.duracion ||
+                repeatedService?.duracion_str ||
+                repeatedService?.duracion_text,
+              ),
+            ),
+            price: repeatedPrice,
+            montoFacturado: repeatedPrice,
+            discountPct: 0,
           });
           if (!repetida?.id) {
             throw new Error(`No se pudo crear la sesión del ${date}. Las citas anteriores sí se guardaron.`);
@@ -1365,9 +1391,10 @@ export function ReservationModal({
 
       onRequestCloseModal?.();
     } catch (error) {
+      if (citaGuardada) setSavedWithPending(true);
       setMessage({
         open: true,
-        title: "No se pudo guardar",
+        title: citaGuardada ? "Cita guardada con pendientes" : "No se pudo guardar",
         message: citaGuardada
           ? `La cita principal ya se guardó. ${error?.message || "Falló un paso posterior."} Cierra y vuelve a abrir la cita antes de reintentar, para evitar pagos duplicados.`
           : error?.message || "Ocurrió un problema al guardar la cita.",
@@ -1875,6 +1902,11 @@ export function ReservationModal({
                                 {service.nombre}
                               </option>
                             ))}
+                            {isEditing && !selectedService && form.serviceId && (
+                              <option value={form.serviceId}>
+                                {appointment?.service || "Servicio histórico"} (inactivo)
+                              </option>
+                            )}
                           </select>
                         </div>
 
@@ -2366,11 +2398,11 @@ export function ReservationModal({
                   ) : (
                     <button
                       type="submit"
-                      disabled={saving || (isEditing && canEditMoney && (paymentsLoading || paymentsError))}
+                      disabled={savedWithPending || saving || (isEditing && canEditMoney && (paymentsLoading || paymentsError))}
                       className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60"
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      {saving ? "Guardando..." : "Guardar cita"}
+                      {saving ? "Guardando..." : savedWithPending ? "Cita guardada" : "Guardar cita"}
                     </button>
                   )}
                 </div>

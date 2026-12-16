@@ -470,20 +470,13 @@ export default function Login() {
                   LOGO PARA MÓVIL Y TABLET
               ================================================= */}
               <header className="fisionerv-mobile-header relative z-20 mx-auto -mt-8 mb-5 text-center xl:hidden">
-                <div className="fisionerv-mobile-logo fisionerv-logo mx-auto mb-3 flex h-[68px] w-[68px] items-center justify-center sm:h-[76px] sm:w-[76px]">
+                <div className="fisionerv-mobile-logo mx-auto mb-3 flex h-[72px] w-[230px] items-center justify-center sm:h-[84px] sm:w-[270px]">
                   <img
-                    src="/onerv.png"
+                    src="/logo_w&b.png"
                     alt="Logo de Fisionerv"
                     className="h-full w-full object-contain drop-shadow-[0_14px_28px_rgba(37,99,235,0.45)]"
                   />
                 </div>
-
-                <h1 className="text-xl font-light tracking-[0.27em] text-white sm:text-2xl">
-                  FISIO
-                  <span className="font-medium text-blue-500">
-                    NERV
-                  </span>
-                </h1>
 
                 <p className="mt-2 text-[9px] uppercase tracking-[0.18em] text-slate-500 sm:text-[10px]">
                   Sistema de gestión clínica
@@ -494,20 +487,13 @@ export default function Login() {
                   LOGO PARA ESCRITORIO
               ================================================= */}
               <header className="mb-6 hidden text-center xl:block 2xl:mb-8">
-                <div className="fisionerv-logo mx-auto mb-4 flex h-[82px] w-[82px] items-center justify-center 2xl:h-[92px] 2xl:w-[92px]">
+                <div className="mx-auto mb-4 flex h-[96px] w-[300px] items-center justify-center 2xl:h-[110px] 2xl:w-[340px]">
                   <img
-                    src="/onerv.png"
+                    src="/logo_w&b.png"
                     alt="Logo de Fisionerv"
                     className="h-full w-full object-contain drop-shadow-[0_14px_32px_rgba(37,99,235,0.42)]"
                   />
                 </div>
-
-                <h1 className="text-[27px] font-light tracking-[0.28em] text-white 2xl:text-3xl">
-                  FISIO
-                  <span className="font-medium text-blue-500">
-                    NERV
-                  </span>
-                </h1>
 
                 <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-slate-500 2xl:text-xs">
                   Sistema de gestión clínica

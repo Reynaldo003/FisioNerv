@@ -1,0 +1,52 @@
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .patient-print-content,
+  .patient-profile-print,
+  .patient-profile-print > div,
+  .patient-print-content * {
+    visibility: visible !important;
+  }
+
+  .patient-profile-print {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .patient-print-overlay {
+    position: static !important;
+    display: block !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .patient-profile-print > div:first-child,
+  .patient-profile-print aside {
+    display: none !important;
+  }
+
+  .patient-profile-print > div:last-child {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .patient-print-content {
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  .patient-print-content button {
+    display: none !important;
+  }
+}

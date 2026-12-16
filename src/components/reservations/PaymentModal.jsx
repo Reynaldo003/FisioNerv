@@ -13,13 +13,13 @@ function fechaLocal() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function PaymentModal({ cita, onClose, onSaved }) {
-    const precio = Number(cita?.precio ?? cita?.price ?? cita?.monto_final ?? 0);
-    const pagado = Number(cita?.anticipo ?? cita?.deposit ?? 0);
+export function PaymentModal({ cita, onClose, onSaved, bloquearTotal = false }) {
+    const precio = Number(cita?.precio ?? cita?.price ?? cita?.monto_facturado ?? cita?.monto_final ?? 0);
+    const pagado = Number(cita?.total_pagado ?? cita?.anticipo ?? cita?.deposit ?? 0);
     const [form, setForm] = useState({
         fecha_pago: fechaLocal(), comprobante: '',
         monto_facturado: precio, descuento_porcentaje: Number(cita?.descuento_porcentaje ?? 0),
-        anticipo: 0, metodo_pago: normalizarMetodoPago(cita?.metodo_pago),
+        anticipo: Number(cita?.saldo ?? 0), metodo_pago: normalizarMetodoPago(cita?.metodo_pago),
     });
     const [error, setError] = useState('');
     const [guardando, setGuardando] = useState(false);
@@ -56,8 +56,8 @@ export function PaymentModal({ cita, onClose, onSaved }) {
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold">Fecha<input required type="date" className="mt-1 w-full rounded-xl border p-2" value={form.fecha_pago} onChange={e => cambiar('fecha_pago', e.target.value)} /></label>
                 <label className="text-xs font-bold">Método<select className="mt-1 w-full rounded-xl border p-2" value={form.metodo_pago} onChange={e => cambiar('metodo_pago', e.target.value)}><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select></label>
-                <label className="text-xs font-bold">Monto facturado<input type="number" min="0" step="0.01" className="mt-1 w-full rounded-xl border p-2" value={form.monto_facturado} onChange={e => cambiar('monto_facturado', e.target.value)} /></label>
-                <label className="text-xs font-bold">Descuento (%)<input type="number" min="0" max="100" step="0.01" className="mt-1 w-full rounded-xl border p-2" value={form.descuento_porcentaje} onChange={e => cambiar('descuento_porcentaje', e.target.value)} /></label>
+                <label className="text-xs font-bold">Monto facturado<input type="number" min="0" step="0.01" readOnly={bloquearTotal} className="mt-1 w-full rounded-xl border p-2 read-only:bg-slate-100 read-only:text-slate-500" value={form.monto_facturado} onChange={e => cambiar('monto_facturado', e.target.value)} /></label>
+                <label className="text-xs font-bold">Descuento (%)<input type="number" min="0" max="100" step="0.01" readOnly={bloquearTotal} className="mt-1 w-full rounded-xl border p-2 read-only:bg-slate-100 read-only:text-slate-500" value={form.descuento_porcentaje} onChange={e => cambiar('descuento_porcentaje', e.target.value)} /></label>
                 <label className="text-xs font-bold">Abono de hoy<input required type="number" min="0.01" step="0.01" className="mt-1 w-full rounded-xl border p-2" value={form.anticipo} onChange={e => cambiar('anticipo', e.target.value)} /></label>
                 <label className="text-xs font-bold">Comprobante<input className="mt-1 w-full rounded-xl border p-2" value={form.comprobante} onChange={e => cambiar('comprobante', e.target.value)} /></label>
             </div>

@@ -305,6 +305,16 @@ dialog {
   -webkit-overflow-scrolling: touch;
 }
 
+.fisionerv-mobile-menu-panel {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.fisionerv-mobile-menu-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .fisionerv-modal input,
 .fisionerv-modal select,
 .fisionerv-modal textarea {

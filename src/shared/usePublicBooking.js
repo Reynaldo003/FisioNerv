@@ -29,20 +29,39 @@ function busyRanges(data) {
 
 function busyAgendas(data) {
   if (Array.isArray(data?.agendas)) {
-    return data.agendas.map((agenda) => busyRanges(agenda?.ocupaciones || []));
+    return data.agendas.map((agenda) => {
+      const ranges = busyRanges(agenda?.ocupaciones || []);
+      if (!Object.prototype.hasOwnProperty.call(agenda || {}, "jornada")) return ranges;
+      if (!agenda.jornada) return [{ start: 0, end: 24 * 60 }];
+      return [
+        ...ranges,
+        { start: 0, end: minutes(agenda.jornada.hora_inicio) },
+        { start: minutes(agenda.jornada.hora_termina), end: 24 * 60 },
+      ];
+    });
   }
   return [busyRanges(data)];
 }
 
+function bookingSchedule(data) {
+  const jornadas = (data?.agendas || [])
+    .map((agenda) => agenda?.jornada)
+    .filter(Boolean);
+  if (!jornadas.length) return null;
+  return {
+    start: Math.min(...jornadas.map((jornada) => minutes(jornada.hora_inicio))),
+    end: Math.max(...jornadas.map((jornada) => minutes(jornada.hora_termina))),
+  };
+}
+
 export function usePublicBooking(service) {
-  const includeSunday = localStorage.getItem("agenda.includeSunday") === "1";
-  const days = useMemo(() => nextDays(14).filter((date) => includeSunday || date.getDay() !== 0), [includeSunday]);
+  const days = useMemo(() => nextDays(21).filter((date) => date.getDay() !== 0), []);
   const [date, setDate] = useState(() => bookingDateKey(days[0]));
   const [time, setTime] = useState(null);
   const [period, setPeriod] = useState("Todo");
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(() => new Date());
-  const [availability, setAvailability] = useState({ date: "", status: "loading", agendas: [] });
+  const [availability, setAvailability] = useState({ date: "", status: "loading", agendas: [], jornada: null });
   const [booking, setBooking] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(null);
@@ -58,29 +77,38 @@ export function usePublicBooking(service) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setAvailability({ date, status: "loading", agendas: [] });
+    setAvailability({ date, status: "loading", agendas: [], jornada: null });
     async function load() {
       try {
         const response = await publicApiFetch(`/api/public/agenda/?fecha=${date}`, { signal: controller.signal });
         if (!response.ok) throw new Error("No se pudo consultar la agenda.");
         const data = await response.json();
-        if (!controller.signal.aborted) setAvailability({ date, status: "ready", agendas: busyAgendas(data) });
+        if (!controller.signal.aborted) {
+          setAvailability({
+            date,
+            status: "ready",
+            agendas: busyAgendas(data),
+            jornada: bookingSchedule(data),
+          });
+        }
       } catch (failure) {
-        if (failure.name !== "AbortError") setAvailability({ date, status: "error", agendas: [] });
+        if (failure.name !== "AbortError") {
+          setAvailability({ date, status: "error", agendas: [], jornada: null });
+        }
       }
     }
     load();
     return () => controller.abort();
   }, [date, retry]);
 
-  const slots = useMemo(() => buildSlots(selectedDate).map((slot) => {
+  const slots = useMemo(() => buildSlots(selectedDate, availability.jornada).map((slot) => {
     const start = minutes(slot.label);
     const end = start + duration;
     const occupied = availability.agendas.length > 0 && availability.agendas.every((ranges) => (
       ranges.some((range) => start < range.end && range.start < end)
     ));
-    return { ...slot, disabled: slot.disabled || date < bookingDateKey(now) || end > 21 * 60 || occupied || availabilityStatus !== "ready" };
-  }), [selectedDate, duration, availability.agendas, availabilityStatus, date, now]);
+    return { ...slot, disabled: slot.disabled || date < bookingDateKey(now) || end > slot.dayEnd || occupied || availabilityStatus !== "ready" };
+  }), [selectedDate, duration, availability.agendas, availability.jornada, availabilityStatus, date, now]);
   const selectedSlot = slots.find((slot) => slot.label === time && !slot.disabled) || null;
   const filteredSlots = slots.filter((slot) => !slot.disabled && (period === "Todo" || slot.period === period));
 

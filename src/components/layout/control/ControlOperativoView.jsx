@@ -9,6 +9,12 @@ function hoy() { const d = new Date(); return `${d.getFullYear()}-${String(d.get
 function comienzoMes() { return `${hoy().slice(0, 7)}-01`; }
 function Bloque({ titulo, children }) { return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-4 text-base font-bold text-slate-900">{titulo}</h3>{children}</section>; }
 function Mensaje({ error, mensaje }) { return <>{error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{mensaje && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{mensaje}</p>}</>; }
+function detalleBitacora(item) {
+    if (item.descripcion) return item.descripcion;
+    if (String(item.accion || '').startsWith('eliminar')) return JSON.stringify(item.anterior || {});
+    if (item.accion === 'editar') return `${JSON.stringify(item.anterior || {})} → ${JSON.stringify(item.nuevo || {})}`;
+    return JSON.stringify(item.nuevo || {});
+}
 
 function OcupacionView() {
     const [datos, setDatos] = useState(null);
@@ -122,7 +128,7 @@ function BitacoraView() {
     return <Bloque titulo="Bitácora de la agenda">
         <div className="mb-4 flex flex-wrap gap-3"><input aria-label="Desde" type="date" className={CAMPO} style={{ maxWidth: 190 }} value={desde} onChange={e => setDesde(e.target.value)} /><input aria-label="Hasta" type="date" className={CAMPO} style={{ maxWidth: 190 }} value={hasta} onChange={e => setHasta(e.target.value)} /></div>
         <Mensaje error={error} />
-        <div className="max-h-[520px] overflow-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b"><th className="py-2">Fecha</th><th>Usuario</th><th>Acción</th><th>Tipo</th><th>ID</th><th>Detalle</th></tr></thead><tbody>{items.map(x => <tr key={x.id} className="border-b"><td className="py-2">{new Date(x.fecha).toLocaleString('es-MX')}</td><td>{x.usuario}</td><td>{x.accion}</td><td>{x.tipo}</td><td>{x.objeto_id}</td><td className="max-w-72 truncate" title={JSON.stringify(x.nuevo || {})}>{x.descripcion || JSON.stringify(x.nuevo || {}).slice(0, 90)}</td></tr>)}</tbody></table></div>
+        <div className="max-h-[520px] overflow-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b"><th className="py-2">Fecha</th><th>Usuario</th><th>Acción</th><th>Tipo</th><th>ID</th><th>Detalle</th></tr></thead><tbody>{items.map(x => { const detalle = detalleBitacora(x); return <tr key={x.id} className="border-b"><td className="py-2">{new Date(x.fecha).toLocaleString('es-MX')}</td><td>{x.usuario}</td><td>{x.accion}</td><td>{x.tipo}</td><td>{x.objeto_id}</td><td className="max-w-72 truncate" title={detalle}>{detalle.slice(0, 90)}</td></tr>; })}</tbody></table></div>
         {items.length === 0 && !error && <p className="text-sm text-slate-500">No hay movimientos en el período.</p>}
     </Bloque>;
 }
@@ -140,15 +146,19 @@ function MasivoView() {
         catch (e) { setError(e.message); }
     }, []);
     useEffect(() => { cargar(); }, [cargar]);
+    useEffect(() => { setSeleccion([]); }, [consulta]);
     const visibles = useMemo(() => citas.filter(c => `${c.paciente_nombre} ${c.servicio_nombre} ${c.fecha}`.toLowerCase().includes(consulta.toLowerCase())).slice(0, 200), [citas, consulta]);
-    const toggle = (id) => setSeleccion(actual => actual.includes(id) ? actual.filter(x => x !== id) : [...actual, id]);
+    const toggle = (id) => setSeleccion(actual => actual.includes(id) ? actual.filter(x => x !== id) : actual.length < 100 ? [...actual, id] : actual);
     async function procesar(accion) {
-        if (!seleccion.length) return setError('Selecciona al menos una cita.');
+        const visiblesIds = new Set(visibles.map(c => c.id));
+        const ids = seleccion.filter(id => visiblesIds.has(id));
+        if (!ids.length) return setError('Selecciona al menos una cita visible.');
         const advertencia = accion === 'eliminar' ? 'Eliminarás definitivamente las citas seleccionadas SIN pagos.' : 'Se liquidará el saldo pendiente completo de cada cita seleccionada.';
-        if (!window.confirm(`${advertencia}\nCitas: ${seleccion.length}. ¿Continuar?`)) return;
+        const resumen = visibles.filter(c => ids.includes(c.id)).slice(0, 10).map(c => `#${c.id} · ${c.paciente_nombre} · ${c.fecha}`).join('\n');
+        if (!window.confirm(`${advertencia}\nCitas: ${ids.length}.\n${resumen}${ids.length > 10 ? '\n…' : ''}\n¿Continuar?`)) return;
         setError(''); setMensaje(''); setOcupado(true);
         try {
-            const r = await apiJson('/api/control/masivo/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, cita_ids: seleccion, metodo_pago: metodo }) });
+            const r = await apiJson('/api/control/masivo/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, cita_ids: ids, metodo_pago: metodo }) });
             setMensaje(`Operación ${r.accion}: ${r.total} citas procesadas.`); setSeleccion([]); await cargar();
             window.dispatchEvent(new Event('fisionerv:agenda-refresh'));
             window.dispatchEvent(new Event('fisionerv:sales-refresh'));
@@ -157,8 +167,8 @@ function MasivoView() {
     return <Bloque titulo="Cobro y eliminación masiva de citas">
         <p className="mb-4 text-xs text-slate-500">El cobro aplica el saldo pendiente individual de cada cita. La eliminación está prohibida para citas con pagos para evitar pérdida de datos financieros. Máximo 100 citas por operación.</p>
         <input className={`${CAMPO} mb-3`} placeholder="Filtrar por paciente, servicio o fecha" value={consulta} onChange={e => setConsulta(e.target.value)} />
-        <div className="max-h-[400px] overflow-auto rounded-xl border"><table className="w-full min-w-[550px] text-left text-xs"><thead><tr className="bg-slate-50"><th className="p-3">Selección</th><th>Paciente</th><th>Fecha</th><th>Servicio</th><th>Estado</th></tr></thead><tbody>{visibles.map(c => <tr key={c.id} className="border-t"><td className="p-3"><input type="checkbox" aria-label={`Cita ${c.id}`} checked={seleccion.includes(c.id)} onChange={() => toggle(c.id)} /></td><td>{c.paciente_nombre}</td><td>{c.fecha}</td><td>{c.servicio_nombre}</td><td>{c.estado}</td></tr>)}</tbody></table></div>
-        <div className="mt-4 flex flex-wrap items-center gap-3"><span className="text-sm">{seleccion.length} seleccionadas</span><select className={`${CAMPO} max-w-44`} value={metodo} onChange={e => setMetodo(e.target.value)}><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select><button disabled={ocupado || !seleccion.length} onClick={() => procesar('cobrar')} className={BOTON}>Cobrar saldos</button><button disabled={ocupado || !seleccion.length} onClick={() => procesar('eliminar')} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Eliminar citas</button></div>
+        <div className="max-h-[400px] overflow-auto rounded-xl border"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="bg-slate-50"><th className="p-3">Selección</th><th>Paciente</th><th>Fecha</th><th>Servicio</th><th>Estado</th><th>Saldo</th></tr></thead><tbody>{visibles.map(c => <tr key={c.id} className="border-t"><td className="p-3"><input type="checkbox" aria-label={`Cita ${c.id}`} checked={seleccion.includes(c.id)} disabled={!seleccion.includes(c.id) && seleccion.length >= 100} onChange={() => toggle(c.id)} /></td><td>{c.paciente_nombre}</td><td>{c.fecha}</td><td>{c.servicio_nombre}</td><td>{c.estado}</td><td>{c.pagado ? 'Pagada' : DINERO(Math.max(0, Number(c.monto_final || c.precio || 0) - Number(c.anticipo || 0)))}</td></tr>)}</tbody></table></div>
+        <div className="mt-4 flex flex-wrap items-center gap-3"><span className="text-sm">{seleccion.length}/100 seleccionadas</span><select className={`${CAMPO} max-w-44`} value={metodo} onChange={e => setMetodo(e.target.value)}><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select><button disabled={ocupado || !seleccion.length} onClick={() => procesar('cobrar')} className={BOTON}>Cobrar saldos</button><button disabled={ocupado || !seleccion.length} onClick={() => procesar('eliminar')} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Eliminar citas</button></div>
         <div className="mt-4"><Mensaje error={error} mensaje={mensaje} /></div>
     </Bloque>;
 }

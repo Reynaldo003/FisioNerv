@@ -312,6 +312,7 @@ export function PatientsView({
   const canSeePatientContact =
     String(role || "").trim().toLowerCase() !== "practicante" &&
     permissions?.puede_ver_contacto_paciente === true;
+  const canManageDocuments = String(role || "").trim().toLowerCase() !== "practicante";
   const lastRequestedPatientRef = useRef(null);
   const [patients, setPatients] = useState([]);
   const [citas, setCitas] = useState([]);
@@ -980,6 +981,7 @@ export function PatientsView({
     patientId,
     documentId,
   ) => {
+    if (!window.confirm("¿Eliminar definitivamente este documento del expediente?")) return;
     try {
       setActionLoading(true);
 
@@ -1004,6 +1006,27 @@ export function PatientsView({
       );
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleOpenDocument = async (patientId, documentId) => {
+    const preview = window.open("", "_blank");
+    if (preview) preview.opener = null;
+    try {
+      const { blob, filename } = await pacientesApi.descargarDocumento(patientId, documentId);
+      const url = URL.createObjectURL(blob);
+      if (preview) {
+        preview.location.href = url;
+      } else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      preview?.close();
+      showError(error, "No fue posible abrir el documento.");
     }
   };
 
@@ -1894,6 +1917,7 @@ export function PatientsView({
               actionLoading
             }
             canSeePatientContact={canSeePatientContact}
+            canManageDocuments={canManageDocuments}
             puedeEditarSesiones={role === "admin"}
             onClose={() =>
               setProfileOpen(false)
@@ -1931,6 +1955,7 @@ export function PatientsView({
                 id,
               )
             }
+            onOpenDocument={(id) => handleOpenDocument(profilePatient.id, id)}
             onAddClinicalEntry={(
               entry,
             ) =>
@@ -2167,6 +2192,7 @@ function PatientProfileModal({
   loading,
   actionLoading,
   canSeePatientContact,
+  canManageDocuments,
   puedeEditarSesiones,
   onClose,
   onEdit,
@@ -2174,6 +2200,7 @@ function PatientProfileModal({
   onRemovePhoto,
   onAddDocuments,
   onRemoveDocument,
+  onOpenDocument,
   onAddClinicalEntry,
   onRemoveClinicalEntry,
 }) {
@@ -2200,13 +2227,13 @@ function PatientProfileModal({
     getPatientBirthdayInfo(patient);
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:p-5">
+    <div className="patient-print-overlay fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-3 backdrop-blur-sm sm:p-5">
       <div
         className="absolute inset-0"
         onClick={onClose}
       />
 
-      <div className="relative z-10 flex h-[94vh] w-full max-w-[1450px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-[#f8f9fc] shadow-2xl">
+      <div className="patient-profile-print relative z-10 flex h-[94vh] w-full max-w-[1450px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-[#f8f9fc] shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
           <div>
             <h2 className="text-base font-black text-slate-900">
@@ -2370,7 +2397,7 @@ function PatientProfileModal({
             </select>
           </aside>
 
-          <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6">
+          <main className="patient-print-content min-w-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6">
             {loading ? (
               <div className="flex min-h-[400px] items-center justify-center">
                 <div className="text-center">
@@ -2437,12 +2464,14 @@ function PatientProfileModal({
                       disabled={
                         actionLoading
                       }
+                      canManage={canManageDocuments}
                       onAdd={
                         onAddDocuments
                       }
                       onRemove={
                         onRemoveDocument
                       }
+                      onOpen={onOpenDocument}
                     />
                   )}
               </>
@@ -2663,7 +2692,7 @@ function GeneralSection({
               className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 hover:bg-slate-50"
             >
               <Printer size={14} />
-              Imprimir expediente
+              Imprimir resumen
             </button>
           </div>
         </div>
@@ -2949,8 +2978,10 @@ function ClinicalHistorySection({
 function DocumentsSection({
   documents,
   disabled,
+  canManage,
   onAdd,
   onRemove,
+  onOpen,
 }) {
   const [documentType, setDocumentType] =
     useState("otro");
@@ -2962,7 +2993,7 @@ function DocumentsSection({
         description="Historias clínicas, estudios, consentimientos, recetas y documentos del paciente."
       />
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
+      {canManage && <div className="mt-5 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <Field label="Tipo de documento">
             <select
@@ -3033,7 +3064,7 @@ function DocumentsSection({
             }}
           />
         </label>
-      </div>
+      </div>}
 
       <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-5 py-4">
@@ -3093,21 +3124,18 @@ function DocumentsSection({
                   </div>
 
                   <div className="flex gap-2">
-                    <a
-                      href={
-                        document.archivo_url
-                      }
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => onOpen(document.id)}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[10px] font-black text-slate-600 hover:bg-slate-50"
                     >
                       <Download
                         size={12}
                       />
                       Abrir
-                    </a>
+                    </button>
 
-                    <button
+                    {canManage && <button
                       disabled={
                         disabled
                       }
@@ -3122,7 +3150,7 @@ function DocumentsSection({
                         size={12}
                       />
                       Eliminar
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ),

@@ -5,6 +5,7 @@ import { PublicContentProvider } from "../shared/PublicContent";
 import { useImagenesSitio } from "../shared/useImagenesSitio";
 import { CLINIC } from "../shared/clinicData";
 import { usePresentationMotion } from "../shared/usePresentationMotion";
+import { PortalModal } from "../components/ui/PortalModal";
 import "../presentation.css";
 
 const navigation = [["/", "Inicio"], ["/servicios", "Servicios"], ["/equipo", "Equipo"], ["/agenda", "Agenda"], ["/opiniones", "Opiniones"], ["/convenios", "Convenios"], ["/contacto", "Contacto"]];
@@ -42,22 +43,13 @@ export default function PublicLayout({ children }) {
 
   useEffect(() => {
     if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const button = menuButton.current;
-    menuRef.current?.querySelector("a")?.focus();
-    const onKey = (event) => {
-      if (event.key === "Escape") setOpen(false);
-      if (event.key === "Tab") {
-        const targets = [button, ...menuRef.current.querySelectorAll("a")];
-        const first = targets[0];
-        const last = targets[targets.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
+    menuRef.current?.querySelector("button, a")?.focus();
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setOpen(false);
     };
-    document.addEventListener("keydown", onKey);
-    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); button?.focus(); };
+    window.addEventListener("resize", onResize);
+    return () => { window.removeEventListener("resize", onResize); button?.focus(); };
   }, [open]);
 
   return (
@@ -71,8 +63,8 @@ export default function PublicLayout({ children }) {
           <div className="pub-header-phone"><span className="pub-icon-circle"><Phone size={18} /></span><span><small>Llámanos</small>{CLINIC.phones.map((phone) => <a key={phone} href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a>)}</span></div>
           <Link className="pub-button pub-header-cta" to="/agenda">Agendar cita <ArrowRight size={16} /></Link>
           <button ref={menuButton} className="pub-menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="public-menu" aria-label={open ? "Cerrar menú" : "Abrir menú"}>{open ? <X /> : <Menu />}</button>
-          {open && <><div className="pub-menu-backdrop" onClick={() => setOpen(false)} /><nav ref={menuRef} id="public-menu" className="pub-mobile-nav" aria-label="Navegación móvil">{navigation.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)}>{label}<ArrowRight size={16} /></NavLink>)}{CLINIC.phones.map((phone) => <a key={phone} href={`tel:${phone.replace(/\s/g, "")}`}><Phone size={16} /> {phone}</a>)}</nav></>}
         </header>
+        {open && <PortalModal onClose={() => setOpen(false)} etiqueta="Navegación principal" className="presentation-dialog pub-mobile-menu-dialog"><button type="button" tabIndex={-1} className="pub-menu-backdrop" onClick={() => setOpen(false)} aria-label="Cerrar menú" /><nav ref={menuRef} id="public-menu" className="pub-mobile-nav" aria-label="Navegación móvil"><div className="pub-mobile-nav-header"><strong>Menú</strong><button type="button" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button></div>{navigation.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)}>{label}<ArrowRight size={16} /></NavLink>)}{CLINIC.phones.map((phone, index) => <a className={`pub-mobile-phone${index === 0 ? " pub-mobile-phone-first" : ""}`} key={phone} href={`tel:${phone.replace(/\s/g, "")}`} onClick={() => setOpen(false)}><Phone size={16} /> {phone}</a>)}</nav></PortalModal>}
         <main ref={contentRef} id="contenu" tabIndex={-1}>{children ?? <Outlet />}</main>
         <PublicFooter />
       </div>

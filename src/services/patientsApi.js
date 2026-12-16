@@ -214,6 +214,21 @@ export const pacientesApi = {
       },
     ),
 
+  descargarDocumento: async (id, documentoId) => {
+    const response = await apiFetch(
+      `${pacienteUrl(id)}documentos/${encodeURIComponent(documentoId)}/descargar/`,
+    );
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error(errorMessage(data, "No fue posible abrir el documento."));
+    }
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const utf8Name = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+    const filename = decodeURIComponent(utf8Name || plainName || `documento-${documentoId}`);
+    return { blob: await response.blob(), filename };
+  },
+
   // ============================================================
   // HISTORIAL CLÍNICO
   // ============================================================

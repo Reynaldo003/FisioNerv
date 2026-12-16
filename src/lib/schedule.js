@@ -22,35 +22,31 @@ export function nextDays(count = 21) {
   });
 }
 
-export function buildSlots(date) {
-  const startHour = 8;
-  const endHour = 21;
+export function buildSlots(date, jornada = null) {
+  const isSaturday = date.getDay() === 6;
+  const isSunday = date.getDay() === 0;
+  const defaultStart = (isSaturday ? 10 : 8) * 60;
+  const defaultEnd = (isSaturday ? 15 : 21) * 60;
+  const startMinute = jornada?.start ?? defaultStart;
+  const endMinute = jornada?.end ?? defaultEnd;
   const slots = [];
 
-  // ✅ lee la preferencia (si no existe, false)
-  const includeSunday =
-    typeof window !== "undefined" &&
-    window.localStorage &&
-    window.localStorage.getItem("agenda.includeSunday") === "1";
+  if (isSunday && !jornada) return slots;
 
   const now = new Date();
   const isToday = date.toDateString() === now.toDateString();
 
-  for (let h = startHour; h < endHour; h++) {
-    const label = `${String(h).padStart(2, "0")}:00`;
+  for (let minute = startMinute; minute < endMinute; minute += 60) {
+    const hour = Math.floor(minute / 60);
+    const mins = minute % 60;
+    const label = `${String(hour).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 
-    const isSunday = date.getDay() === 0;
+    const pastDisabled = isToday && minute <= now.getHours() * 60 + now.getMinutes();
 
-    // ✅ domingo solo se deshabilita si NO está habilitado
-    const sundayDisabled = isSunday && !includeSunday;
+    const disabled = pastDisabled;
 
-    // ✅ si es hoy, deshabilita horas ya pasadas
-    const pastDisabled = isToday && h <= now.getHours();
-
-    const disabled = sundayDisabled || pastDisabled;
-
-    const period = h < 13 ? "Mañana" : h < 18 ? "Tarde" : "Noche";
-    slots.push({ label, disabled, period });
+    const period = hour < 13 ? "Mañana" : hour < 18 ? "Tarde" : "Noche";
+    slots.push({ label, disabled, period, dayEnd: endMinute });
   }
 
   return slots;
