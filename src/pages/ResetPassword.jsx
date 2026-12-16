@@ -73,7 +73,6 @@ export default function ResetPassword() {
             });
 
             const data = await resp.json().catch(() => ({}));
-            console.log("RESET CONFIRM RAW:", resp.status, data);
 
             if (!resp.ok) {
                 setError(data?.detail || "No se pudo restablecer la contraseña. El enlace pudo expirar.");
@@ -86,9 +85,8 @@ export default function ResetPassword() {
 
             // redirige al login luego de éxito
             setTimeout(() => navigate("/login"), 900);
-        } catch (err) {
-            console.error(err);
-            setError("No se pudo conectar al servidor. ¿Django está corriendo en :8000?");
+        } catch {
+            setError("No se pudo conectar con el servidor. Inténtalo nuevamente.");
         } finally {
             setLoading(false);
         }

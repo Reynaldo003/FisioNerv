@@ -65,7 +65,7 @@ export default function ServiciosShowcase({ SERVICES = [], PRIMARY = "#1E63C5" }
     return (
         <section className="mx-auto mt-14 max-w-6xl px-4">
             <ServiciosHeader PRIMARY={PRIMARY} />
-            <ServiciosVarianteMenu SERVICES={normalized} PRIMARY={PRIMARY} />
+            <ServiciosVarianteMenu SERVICES={normalized} />
         </section>
     );
 }
@@ -118,7 +118,7 @@ const HIGHLIGHTS = [
     "Actualización constante",
 ];
 
-function ServiciosVarianteMenu({ SERVICES, PRIMARY }) {
+function ServiciosVarianteMenu({ SERVICES }) {
     const [selectedId, setSelectedId] = useState(SERVICES[0]?.id ?? null);
 
     useEffect(() => {

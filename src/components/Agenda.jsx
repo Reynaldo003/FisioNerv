@@ -12,7 +12,7 @@ const DEFAULT_PUBLIC_PROFESSIONAL = "L.F.T Edgar Mauricio Medina Cruz";
 export default function AgendaV2({ CLINIC, SERVICES = [], PRIMARY = "#004aad" }) {
     // const days = useMemo(() => nextDays(14), []);
     // 1) primero el state
-    const [includeSunday, setIncludeSunday] = useState(() => {
+    const [includeSunday] = useState(() => {
         return localStorage.getItem("agenda.includeSunday") === "1";
     });
 
@@ -74,7 +74,6 @@ export default function AgendaV2({ CLINIC, SERVICES = [], PRIMARY = "#004aad" })
             const exists = days.some((d) => d.toDateString() === prev?.toDateString());
             return exists ? prev : days[0];
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [days]);
     useEffect(() => {
         async function loadBusy() {
@@ -87,7 +86,6 @@ export default function AgendaV2({ CLINIC, SERVICES = [], PRIMARY = "#004aad" })
                 const resp = await fetch(`${API_BASE}/api/public/agenda/?fecha=${fecha}`);
                 if (!resp.ok) return setBusySlots([]);
                 const data = await resp.json();
-                console.log("public agenda data:", data);
                 // slots visibles del día (labels como "08:00", "09:00", etc.)
                 const slotLabels = buildSlots(selectedDate).map((s) => s.label);
 

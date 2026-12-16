@@ -1,20 +1,17 @@
-import { useMemo, useState, useEffectEvent } from "react";
-import { Clock3, MapPin, PhoneCall, Share2, Star, Navigation, Image as ImageIcon } from "lucide-react";
+import { useMemo } from "react";
+import { Clock3, MapPin, PhoneCall, Share2, Star, Navigation } from "lucide-react";
+
+const TZ_OFFSET = -6;
+
+function nowInClinicTZ() {
+    const now = new Date();
+    const utcMs = now.getTime() + now.getTimezoneOffset() * 60 * 1000;
+    return new Date(utcMs + TZ_OFFSET * 60 * 60 * 1000);
+}
 
 export default function SobreYMapaPro({ CLINIC, PRIMARY = "#1E63C5" }) {
-    const [layer, setLayer] = useState("map"); // "map" | "sat"
     const base = `https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3774.9017699125598!2d-96.93187472479924!3d18.891438482275454!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85c4e5e4dd92f3b9%3A0xceed1bdcbef792cf!2sFisionerv%20Fisioterapia!5e0!3m2!1ses!2smx!4v1762911811149!5m2!1ses!2smx`;
-    const embedMap = `${base}&t=m&output=embed`; // mapa normal
-    const embedSat = `https://maps.app.goo.gl/GYmJHJ1vUh2rB4yG9&t=k&output=embed`; // satélite (t=k)
     const mapsLink = `https://maps.app.goo.gl/GYmJHJ1vUh2rB4yG9`;
-
-    const TZ_OFFSET = -6;
-
-    function nowInClinicTZ() {
-        const now = new Date();
-        const utcMs = now.getTime() + now.getTimezoneOffset() * 60 * 1000;
-        return new Date(utcMs + TZ_OFFSET * 60 * 60 * 1000);
-    }
 
     const today = useMemo(() => {
         const d = nowInClinicTZ();
@@ -61,7 +58,9 @@ export default function SobreYMapaPro({ CLINIC, PRIMARY = "#1E63C5" }) {
         try {
             await navigator.clipboard.writeText(`https://maps.app.goo.gl/GYmJHJ1vUh2rB4yG9`);
             alert("Dirección copiada ✅");
-        } catch { }
+        } catch {
+            alert("No se pudo copiar la dirección.");
+        }
     };
 
     return (

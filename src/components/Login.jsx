@@ -85,7 +85,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const respuesta = await fetch(
+      await fetch(
         `${API_BASE}/api/auth/password-reset/`,
         {
           method: "POST",
@@ -98,25 +98,12 @@ export default function Login() {
         }
       );
 
-      const datos = await respuesta.json().catch(() => ({}));
-
-      console.log(
-        "RESPUESTA DE RECUPERACIÓN:",
-        respuesta.status,
-        datos
-      );
-
       setForgotMsg(
         "Si el usuario o correo existe, recibirás un mensaje con las instrucciones de recuperación."
       );
 
       setForgotValue("");
-    } catch (errorConexion) {
-      console.error(
-        "ERROR DE RECUPERACIÓN:",
-        errorConexion
-      );
-
+    } catch {
       setError(
         "No fue posible conectar con el servidor. Inténtalo nuevamente."
       );

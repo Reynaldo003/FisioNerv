@@ -11,13 +11,12 @@ export function IconCloud({
 }) {
   const canvasRef = useRef(null)
   const [iconPositions, setIconPositions] = useState([])
-  const [rotation, setRotation] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 })
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const [targetRotation, setTargetRotation] = useState(null)
   const animationFrameRef = useRef(0)
-  const rotationRef = useRef(rotation)
+  const rotationRef = useRef({ x: 0, y: 0 })
   const iconCanvasesRef = useRef([])
   const imagesLoadedRef = useRef([])
 
@@ -71,7 +70,7 @@ export function IconCloud({
     })
 
     iconCanvasesRef.current = newIconCanvases
-  }, [icons, images, 80])
+  }, [icons, images])
 
   // Generate initial icon positions on a sphere
   useEffect(() => {

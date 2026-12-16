@@ -6,26 +6,25 @@ import { Link } from "react-router-dom";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "https://api.fisionerv.cloud";
 
+function titleCase(str = "") {
+    return str
+        .toString()
+        .trim()
+        .replace(/[_-]+/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function normalizeRole(rawRole) {
+    const role = String(rawRole || "").trim().toLowerCase();
+    if (role === "admin") return "Fisioterapeuta";
+    return titleCase(rawRole || "Colaborador");
+}
+
 export default function Equipo() {
     const [selected, setSelected] = useState(null);
     const [team, setTeam] = useState([]);
     const [loading, setLoading] = useState(true);
-
-    function titleCase(str = "") {
-        return str
-            .toString()
-            .trim()
-            .replace(/[_-]+/g, " ")
-            .toLowerCase()
-            .replace(/\b\w/g, (c) => c.toUpperCase());
-    }
-
-    // 👇 Mapeo de roles “técnicos” a nombres “humanos” para UI
-    function normalizeRole(rawRole) {
-        const r = String(rawRole || "").trim().toLowerCase();
-        if (r === "admin") return "Fisioterapeuta";
-        return titleCase(rawRole || "Colaborador");
-    }
 
     useEffect(() => {
         async function load() {

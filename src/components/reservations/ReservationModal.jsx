@@ -1,5 +1,5 @@
 //src/components/reservations/ReservationModal.jsx
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   CalendarDays,
@@ -432,19 +432,8 @@ export function ReservationModal({
   const patientBoxRef = useRef(null);
   const originalPaymentsRef = useRef([]);
 
-  const canSeeMoney = Boolean(me?.permisos?.puede_ver_montos ?? MONEY_ROLES.includes(me?.rol));
-  const canEditMoney = Boolean(me?.permisos?.puede_modificar_montos ?? MONEY_ROLES.includes(me?.rol));
-  const canSeePatientContact =
-    puedeVerContactoPaciente(me);
-
-  useEffect(() => {
-    setForm(
-      buildInitialForm({
-        appointment,
-        preset,
-        today,
-      }),
-    );
+  const resetInitialForm = useEffectEvent(() => {
+    setForm(buildInitialForm({ appointment, preset, today }));
     setPatientQuery(appointment?.patient || "");
     setPatientDropdownOpen(false);
     setActiveSection("paciente");
@@ -453,6 +442,15 @@ export function ReservationModal({
     setPaymentsError(false);
     setSavedWithPending(false);
     originalPaymentsRef.current = [];
+  });
+
+  const canSeeMoney = Boolean(me?.permisos?.puede_ver_montos ?? MONEY_ROLES.includes(me?.rol));
+  const canEditMoney = Boolean(me?.permisos?.puede_modificar_montos ?? MONEY_ROLES.includes(me?.rol));
+  const canSeePatientContact =
+    puedeVerContactoPaciente(me);
+
+  useEffect(() => {
+    resetInitialForm();
   }, [appointment?.id, preset?.date, preset?.time, preset?.professionalId]);
 
   useEffect(() => {

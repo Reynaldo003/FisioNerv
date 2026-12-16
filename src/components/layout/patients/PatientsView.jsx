@@ -1,6 +1,6 @@
 // src/components/layout/patients/PatientsView.jsx
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -830,6 +830,10 @@ export function PatientsView({
     return Boolean(expediente);
   };
 
+  const openRequestedPatient = useEffectEvent((patient) => {
+    void handleOpenProfile(patient);
+  });
+
   // Abre el expediente solicitado desde ReservationModal sin depender de
   // que el paciente aparezca en la lista local (paginación/permisos/filtros).
   useEffect(() => {
@@ -851,7 +855,7 @@ export function PatientsView({
       (item) => Number(item.id) === id,
     ) || { id, nombres: "", apellido_pat: "", apellido_mat: "" };
 
-    void handleOpenProfile(patient);
+    openRequestedPatient(patient);
     onPatientOpened?.(id);
   }, [patientIdToOpen, loading, enhancedPatients, onPatientOpened]);
 

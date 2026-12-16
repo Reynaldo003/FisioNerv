@@ -1471,14 +1471,6 @@ export function AgendaView({
     }
   }, [isProfessional, myUserId, setSelectedProfessionalId]);
 
-  const proMap = useMemo(() => {
-    const map = new Map();
-    (professionals || []).forEach((professional) => {
-      map.set(Number(professional.id), professional);
-    });
-    return map;
-  }, [professionals]);
-
   const sourceAppointments = useMemo(() => {
     const list = appointments || [];
 
@@ -1890,8 +1882,6 @@ export function AgendaView({
     sourceAppointments,
     keyDate,
     dayProfessionals,
-    DAY_END_MIN,
-    DAY_START_MIN,
   ]);
 
   const financials = panel?.finanzas;
