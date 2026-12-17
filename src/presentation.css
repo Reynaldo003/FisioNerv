@@ -85,6 +85,7 @@
 .pub-hero h1 { max-width: 880px; color: white; font-size: clamp(53px, 6.15vw, 84px); font-weight: 700; line-height: .98; letter-spacing: -3.2px; margin-top: 22px; text-shadow: 0 3px 25px #00152e4d; }
 .pub-hero h1 > span { color: #45b9ff; }
 .pub-hero-copy > p { max-width: 530px; color: #edf6ff; font-size: 18px; line-height: 1.55; margin-top: 24px; text-shadow: 0 2px 12px #00152e70; }
+.pub-hero-mobile-portrait { display: none; }
 .pub-hero-direct { display: flex; align-items: flex-end; gap: 26px; margin-top: 38px; }
 .pub-hero-proof { width: 135px; min-height: 108px; display: flex; flex-direction: column; justify-content: flex-end; padding: 17px; color: white; border: 1px solid #ffffff91; background: #0620448c; backdrop-filter: blur(8px); }
 .pub-hero-proof strong { font-size: 22px; line-height: 1.05; }
@@ -819,6 +820,7 @@
 }
 @media (max-width: 1023px) {
   .pub-hero { height: 680px; min-height: 0; }
+  .pub-hero-background { object-position: 72% center; }
   .pub-hero-copy { width: 84%; max-width: 760px; padding: 88px 38px 55px; }
   .pub-hero h1 { font-size: clamp(52px, 7.5vw, 68px); }
   .pub-hero-copy > p { max-width: 470px; font-size: 16px; }
@@ -831,12 +833,15 @@
 }
 @media (max-width: 640px) {
   .pub-hero { height: auto; min-height: 610px; display: flex; align-items: stretch; }
-  .pub-hero-background { object-position: 58% center; }
+  .pub-hero-background { object-position: left center; }
+  .pub-hero-background.is-loaded { opacity: .38; }
   .pub-hero-wash { background: linear-gradient(180deg, #06172feb 0%, #082852d9 60%, #062446ed 100%); }
   .pub-hero-orbit { width: 390px; height: 390px; right: -235px; bottom: -150px; }
   .pub-hero-copy { width: 100%; max-width: none; padding: 66px 22px 46px; }
   .pub-hero h1 { max-width: 510px; margin-top: 20px; font-size: clamp(42px, 12vw, 58px); line-height: .99; letter-spacing: -2.2px; }
   .pub-hero-copy > p { max-width: 390px; margin-top: 20px; font-size: 15px; }
+  .pub-hero-mobile-portrait { display: block; height: clamp(270px, 82vw, 390px); margin-top: 25px; overflow: hidden; border: 1px solid #ffffff42; border-radius: 20px; background: #0b3059; box-shadow: 0 22px 45px #00142e59; }
+  .pub-hero-mobile-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 82% center; }
   .pub-hero-direct { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: end; gap: 15px; margin-top: 32px; }
   .pub-hero-proof { width: 108px; min-height: 94px; padding: 13px; }
   .pub-hero-proof strong { font-size: 19px; }

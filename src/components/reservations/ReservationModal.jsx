@@ -1259,9 +1259,7 @@ export function ReservationModal({
     repeatSessions: 1,
   });
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
+  const handleSubmit = async () => {
     if (isEditing && canEditMoney && (paymentsLoading || paymentsError)) {
       setMessage({
         open: true,
@@ -1604,7 +1602,7 @@ export function ReservationModal({
           </header>
 
           <form
-            onSubmit={handleSubmit}
+            onSubmit={(event) => event.preventDefault()}
             autoComplete="off"
             className="flex min-h-0 flex-1 flex-col"
           >
@@ -2395,7 +2393,8 @@ export function ReservationModal({
                     </button>
                   ) : (
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={handleSubmit}
                       disabled={savedWithPending || saving || (isEditing && canEditMoney && (paymentsLoading || paymentsError))}
                       className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60"
                     >

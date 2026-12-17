@@ -35,7 +35,7 @@ export function HeroSection() {
   return <section className="pub-hero pub-container">
     {background && <img className={`pub-hero-background ${backgroundReady ? "is-loaded" : ""}`} src={background} alt="" fetchPriority="high" onLoad={() => setBackgroundReady(true)} />}
     <div className="pub-hero-wash" /><div className="pub-hero-orbit" />
-    <div className="pub-hero-copy"><span className="pub-eyebrow"><span className="pub-status-dot" />Fisioterapia en Córdoba, Veracruz</span><h1>Recupera tu movilidad y vuelve a vivir <span>sin dolor.</span></h1><p>Atención especializada para que regreses a lo que amas.</p><div className="pub-hero-direct"><div className="pub-hero-proof"><strong>Tu plan</strong><span>A tu medida</span></div><div className="pub-hero-actions"><Link className="pub-button" to="/agenda">Agendar mi valoración<ArrowRight size={17} /></Link><Link className="pub-hero-link" to="/servicios">Conocer tratamientos</Link></div></div></div>
+    <div className="pub-hero-copy"><span className="pub-eyebrow"><span className="pub-status-dot" />Fisioterapia en Córdoba, Veracruz</span><h1>Recupera tu movilidad y vuelve a vivir <span>sin dolor.</span></h1><p>Atención especializada para que regreses a lo que amas.</p>{background && <div className="pub-hero-mobile-portrait" aria-hidden="true"><img src={background} alt="" /></div>}<div className="pub-hero-direct"><div className="pub-hero-proof"><strong>Tu plan</strong><span>A tu medida</span></div><div className="pub-hero-actions"><Link className="pub-button" to="/agenda">Agendar mi valoración<ArrowRight size={17} /></Link><Link className="pub-hero-link" to="/servicios">Conocer tratamientos</Link></div></div></div>
   </section>;
 }
 

@@ -479,9 +479,9 @@ export default function Administrativa() {
         return () => { alive = false; };
     }, []);
 
-    const loadAgendaData = useCallback(async () => {
+    const loadAgendaData = useCallback(async ({ showLoading = true } = {}) => {
         try {
-            setLoadingAppointments(true);
+            if (showLoading) setLoadingAppointments(true);
             const [cr, br] = await Promise.all([
                 apiFetch("/api/citas/"),
                 apiFetch("/api/bloqueos/")
@@ -496,10 +496,10 @@ export default function Administrativa() {
 
             setAppointments([...citas, ...bloques].sort(sortAppointments));
         } catch (error) {
-            setAppointments([]);
+            if (showLoading) setAppointments([]);
             showInfo(error.message || "No se pudo cargar la agenda.", "Agenda");
         } finally {
-            setLoadingAppointments(false);
+            if (showLoading) setLoadingAppointments(false);
         }
     }, []);
 
@@ -508,7 +508,7 @@ export default function Administrativa() {
     }, [loadingMe, loadAgendaData]);
 
     useEffect(() => {
-        const refresh = () => loadAgendaData();
+        const refresh = () => loadAgendaData({ showLoading: false });
         window.addEventListener("fisionerv:agenda-refresh", refresh);
         return () => window.removeEventListener("fisionerv:agenda-refresh", refresh);
     }, [loadAgendaData]);
@@ -655,9 +655,9 @@ export default function Administrativa() {
 
             setBlockOpen(false);
             setBlockPreset(null);
-            await loadAgendaData();
+            await loadAgendaData({ showLoading: false });
         } catch (error) {
-            if (creados) await loadAgendaData();
+            if (creados) await loadAgendaData({ showLoading: false });
             const detalle = creados
                 ? `Se crearon ${creados} bloqueo(s) antes del error. ${error.message || "Revisa los conflictos e intenta nuevamente."}`
                 : error.message || "No se pudo crear el bloqueo.";
@@ -756,7 +756,7 @@ export default function Administrativa() {
                         : [...prev, appt]
                 ).sort(sortAppointments));
             } else {
-                await loadAgendaData();
+                await loadAgendaData({ showLoading: false });
             }
 
             window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
