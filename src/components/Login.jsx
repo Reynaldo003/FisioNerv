@@ -85,7 +85,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await fetch(
+      const respuesta = await fetch(
         `${API_BASE}/api/auth/password-reset/`,
         {
           method: "POST",
@@ -97,6 +97,16 @@ export default function Login() {
           }),
         }
       );
+
+      if (!respuesta.ok) {
+        const data = await respuesta.json().catch(() => null);
+        setError(
+          respuesta.status === 429
+            ? "Se alcanzó el límite de intentos. Espera antes de solicitar otro correo."
+            : data?.detail || "No fue posible solicitar la recuperación. Inténtalo nuevamente."
+        );
+        return;
+      }
 
       setForgotMsg(
         "Si el usuario o correo existe, recibirás un mensaje con las instrucciones de recuperación."

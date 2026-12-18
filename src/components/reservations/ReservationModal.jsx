@@ -408,6 +408,17 @@ export function ReservationModal({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedWithPending, setSavedWithPending] = useState(false);
+  const appointmentStart = new Date(
+    `${appointment?.date || ""}T${appointment?.time || "00:00"}:00`,
+  );
+  const canDeleteAppointment =
+    isEditing &&
+    me?.rol === "admin" &&
+    ["reservado", "confirmado"].includes(appointment?.status) &&
+    !appointment?.paid &&
+    Number(appointment?.deposit || 0) <= 0 &&
+    !Number.isNaN(appointmentStart.getTime()) &&
+    appointmentStart > new Date();
 
   const [form, setForm] = useState(() =>
     buildInitialForm({
@@ -1432,16 +1443,17 @@ export function ReservationModal({
 
   const handleDelete = async () => {
     if (!form.id || saving) return;
+    if (!window.confirm("¿Eliminar definitivamente esta cita? Esta acción no se puede deshacer.")) return;
 
     try {
       setSaving(true);
       await onDelete?.(form.id);
       onRequestCloseModal?.();
-    } catch {
+    } catch (error) {
       setMessage({
         open: true,
         title: "Eliminar cita",
-        message: "No se pudo eliminar la cita.",
+        message: error?.message || "No se pudo eliminar la cita.",
       });
     } finally {
       setSaving(false);
@@ -2357,7 +2369,7 @@ export function ReservationModal({
             <footer className="fisionerv-modal-pie shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  {isEditing && (
+                  {canDeleteAppointment && (
                     <button
                       type="button"
                       disabled={saving}

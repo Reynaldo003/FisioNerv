@@ -772,19 +772,40 @@ export default function Administrativa() {
     async function handleDeleteReservation(id) {
         if (!id) return;
 
-        try {
-            const response = await apiFetch(`/api/citas/${id}/`, { method: "DELETE" });
-            if (!response.ok && response.status !== 204) {
-                throw new Error("No se pudo eliminar la cita.");
-            }
-
+        const removeFromAgenda = () => {
             setAppointments(prev => prev.filter(item => String(item.id) !== String(id)));
             setModalOpen(false);
             setSelectedAppointment(null);
             setReservationPreset(null);
+            window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
+            window.dispatchEvent(new Event("fisionerv:sales-refresh"));
             notifySalesRefresh();
+        };
+
+        try {
+            const response = await apiFetch(`/api/citas/${id}/`, { method: "DELETE" });
+            if (response.status === 404) {
+                removeFromAgenda();
+                return true;
+            }
+            if (!response.ok) {
+                const data = await readJson(response);
+                throw new Error(errorText(data, "No se pudo eliminar la cita."));
+            }
+
+            removeFromAgenda();
+            return true;
         } catch (error) {
-            showInfo(error.message, "Eliminar cita");
+            try {
+                const check = await apiFetch(`/api/citas/${id}/`);
+                if (check.status === 404) {
+                    removeFromAgenda();
+                    return true;
+                }
+            } catch {
+                // Se conserva el error original si tampoco fue posible reconciliar.
+            }
+            throw error;
         }
     }
 

@@ -71,6 +71,7 @@ function emptyUser() {
         last_name: "",
         email: "",
         password: "",
+        passwordConfirmation: "",
         rol: "fisioterapeuta",
         rol_personalizado: "",
         telefono: "",
@@ -258,8 +259,14 @@ function UserModal({ open, user, roles, onClose, onSaved }) {
 
     async function submit(event) {
         event.preventDefault();
-        setSaving(true);
         setError("");
+
+        if (form.password !== form.passwordConfirmation) {
+            setError("Las contraseñas no coinciden.");
+            return;
+        }
+
+        setSaving(true);
 
         const fd = new FormData();
 
@@ -269,7 +276,10 @@ function UserModal({ open, user, roles, onClose, onSaved }) {
 
         fd.append("is_active", form.is_active ? "true" : "false");
 
-        if (form.password) fd.append("password", form.password);
+        if (form.password) {
+            fd.append("password", form.password);
+            fd.append("password_confirmation", form.passwordConfirmation);
+        }
 
         if (form.rol === "personalizado" && form.rol_personalizado) {
             fd.append("rol_personalizado", form.rol_personalizado);
@@ -357,10 +367,22 @@ function UserModal({ open, user, roles, onClose, onSaved }) {
                     <Field label={editing ? "Nueva contraseña (opcional)" : "Contraseña"}>
                         <input
                             type="password"
+                            autoComplete="new-password"
                             className={inputClass}
                             value={form.password}
                             onChange={(e) => set("password", e.target.value)}
                             required={!editing}
+                        />
+                    </Field>
+
+                    <Field label={editing ? "Confirmar nueva contraseña" : "Confirmar contraseña"}>
+                        <input
+                            type="password"
+                            autoComplete="new-password"
+                            className={inputClass}
+                            value={form.passwordConfirmation}
+                            onChange={(e) => set("passwordConfirmation", e.target.value)}
+                            required={!editing || Boolean(form.password)}
                         />
                     </Field>
 

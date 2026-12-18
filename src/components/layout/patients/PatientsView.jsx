@@ -1167,6 +1167,8 @@ export function PatientsView({
 
       if (isEdit && eliminarCitasPosteriores === true) {
         await loadMainData();
+        window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
+        window.dispatchEvent(new Event("fisionerv:sales-refresh"));
       } else if (isEdit) {
         syncPatient(saved);
         await refreshSummaryAndBirthdays();
@@ -1247,6 +1249,8 @@ export function PatientsView({
       setDeleteTarget(null);
 
       await refreshSummaryAndBirthdays();
+      window.dispatchEvent(new Event("fisionerv:agenda-refresh"));
+      window.dispatchEvent(new Event("fisionerv:sales-refresh"));
     } catch (error) {
       if (error?.status === 409) {
         window.alert(error.message || "Hay citas o pagos que impiden eliminar este paciente.");

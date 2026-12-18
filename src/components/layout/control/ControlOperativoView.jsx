@@ -137,45 +137,66 @@ function MasivoView() {
     const [citas, setCitas] = useState([]);
     const [seleccion, setSeleccion] = useState([]);
     const [consulta, setConsulta] = useState('');
+    const [accion, setAccion] = useState('cobrar');
     const [metodo, setMetodo] = useState('efectivo');
+    const [fechaPago, setFechaPago] = useState(hoy());
     const [error, setError] = useState('');
     const [mensaje, setMensaje] = useState('');
     const [ocupado, setOcupado] = useState(false);
     const cargar = useCallback(async () => {
-        try { setCitas(normalizarLista(await apiJson('/api/citas/'))); }
+        try { setError(''); setCitas(normalizarLista(await apiJson('/api/citas/'))); }
         catch (e) { setError(e.message); }
     }, []);
     useEffect(() => { cargar(); }, [cargar]);
-    useEffect(() => { setSeleccion([]); }, [consulta]);
+    useEffect(() => { setSeleccion([]); }, [consulta, accion]);
     const visibles = useMemo(() => citas.filter(c => `${c.paciente_nombre} ${c.servicio_nombre} ${c.fecha}`.toLowerCase().includes(consulta.toLowerCase())).slice(0, 200), [citas, consulta]);
+    const saldo = (cita) => Math.max(0, Number(cita.monto_final || cita.precio || 0) - Number(cita.anticipo || 0));
+    const motivoNoElegible = (cita) => {
+        if (accion === 'cobrar') {
+            if (cita.estado === 'cancelado') return 'Cita cancelada';
+            if (saldo(cita) <= 0 || cita.pagado) return 'Sin saldo pendiente';
+            return '';
+        }
+        if (cita.pagado || Number(cita.anticipo || 0) > 0) return 'Tiene pagos';
+        if (!['reservado', 'confirmado'].includes(cita.estado)) return 'Es histórica';
+        const inicio = new Date(`${cita.fecha}T${String(cita.hora_inicio || '00:00').slice(0, 5)}:00`);
+        if (Number.isNaN(inicio.getTime()) || inicio <= new Date()) return 'Ya transcurrió';
+        return '';
+    };
+    const elegibles = visibles.filter(cita => !motivoNoElegible(cita));
     const toggle = (id) => setSeleccion(actual => actual.includes(id) ? actual.filter(x => x !== id) : actual.length < 100 ? [...actual, id] : actual);
-    async function procesar(accion) {
+    const seleccionarElegibles = () => setSeleccion(elegibles.slice(0, 100).map(cita => cita.id));
+    async function procesar() {
         const visiblesIds = new Set(visibles.map(c => c.id));
         const ids = seleccion.filter(id => visiblesIds.has(id));
         if (!ids.length) return setError('Selecciona al menos una cita visible.');
         const advertencia = accion === 'eliminar' ? 'Eliminarás definitivamente las citas seleccionadas SIN pagos.' : 'Se liquidará el saldo pendiente completo de cada cita seleccionada.';
         const resumen = visibles.filter(c => ids.includes(c.id)).slice(0, 10).map(c => `#${c.id} · ${c.paciente_nombre} · ${c.fecha}`).join('\n');
-        if (!window.confirm(`${advertencia}\nCitas: ${ids.length}.\n${resumen}${ids.length > 10 ? '\n…' : ''}\n¿Continuar?`)) return;
+        const total = visibles.filter(c => ids.includes(c.id)).reduce((suma, cita) => suma + saldo(cita), 0);
+        const importe = accion === 'cobrar' ? `\nTotal: ${DINERO(total)}. Fecha de pago: ${fechaPago}.` : '';
+        if (!window.confirm(`${advertencia}\nCitas: ${ids.length}.${importe}\n${resumen}${ids.length > 10 ? '\n…' : ''}\n¿Continuar?`)) return;
         setError(''); setMensaje(''); setOcupado(true);
         try {
-            const r = await apiJson('/api/control/masivo/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, cita_ids: ids, metodo_pago: metodo }) });
-            setMensaje(`Operación ${r.accion}: ${r.total} citas procesadas.`); setSeleccion([]); await cargar();
+            const r = await apiJson('/api/control/masivo/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, cita_ids: ids, metodo_pago: metodo, fecha_pago: fechaPago }) });
+            const totalProcesado = r.importe_total ? ` por ${DINERO(r.importe_total)}` : '';
+            setMensaje(`${r.total} citas ${r.accion === 'cobrar' ? 'cobradas' : 'eliminadas'}${totalProcesado}.`); setSeleccion([]); await cargar();
             window.dispatchEvent(new Event('fisionerv:agenda-refresh'));
             window.dispatchEvent(new Event('fisionerv:sales-refresh'));
         } catch (e) { setError(e.message); } finally { setOcupado(false); }
     }
     return <Bloque titulo="Cobro y eliminación masiva de citas">
         <p className="mb-4 text-xs text-slate-500">El cobro aplica el saldo pendiente individual de cada cita. La eliminación está prohibida para citas con pagos para evitar pérdida de datos financieros. Máximo 100 citas por operación.</p>
+        <div className="mb-4 flex flex-wrap gap-2">{[['cobrar', 'Cobro masivo'], ['eliminar', 'Eliminación masiva']].map(([id, label]) => <button key={id} type="button" onClick={() => setAccion(id)} className={`rounded-xl border px-4 py-2 text-sm font-bold ${accion === id ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{label}</button>)}</div>
         <input className={`${CAMPO} mb-3`} placeholder="Filtrar por paciente, servicio o fecha" value={consulta} onChange={e => setConsulta(e.target.value)} />
-        <div className="max-h-[400px] overflow-auto rounded-xl border"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="bg-slate-50"><th className="p-3">Selección</th><th>Paciente</th><th>Fecha</th><th>Servicio</th><th>Estado</th><th>Saldo</th></tr></thead><tbody>{visibles.map(c => <tr key={c.id} className="border-t"><td className="p-3"><input type="checkbox" aria-label={`Cita ${c.id}`} checked={seleccion.includes(c.id)} disabled={!seleccion.includes(c.id) && seleccion.length >= 100} onChange={() => toggle(c.id)} /></td><td>{c.paciente_nombre}</td><td>{c.fecha}</td><td>{c.servicio_nombre}</td><td>{c.estado}</td><td>{c.pagado ? 'Pagada' : DINERO(Math.max(0, Number(c.monto_final || c.precio || 0) - Number(c.anticipo || 0)))}</td></tr>)}</tbody></table></div>
-        <div className="mt-4 flex flex-wrap items-center gap-3"><span className="text-sm">{seleccion.length}/100 seleccionadas</span><select className={`${CAMPO} max-w-44`} value={metodo} onChange={e => setMetodo(e.target.value)}><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select><button disabled={ocupado || !seleccion.length} onClick={() => procesar('cobrar')} className={BOTON}>Cobrar saldos</button><button disabled={ocupado || !seleccion.length} onClick={() => procesar('eliminar')} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Eliminar citas</button></div>
+        <div className="max-h-[400px] overflow-auto rounded-xl border"><table className="w-full min-w-[720px] text-left text-xs"><thead><tr className="bg-slate-50"><th className="p-3">Selección</th><th>Paciente</th><th>Fecha</th><th>Servicio</th><th>Estado</th><th>Saldo</th><th>Disponibilidad</th></tr></thead><tbody>{visibles.map(c => { const motivo = motivoNoElegible(c); return <tr key={c.id} className={`border-t ${motivo ? 'bg-slate-50 text-slate-400' : ''}`}><td className="p-3"><input type="checkbox" aria-label={`Cita ${c.id}`} title={motivo} checked={seleccion.includes(c.id)} disabled={Boolean(motivo) || (!seleccion.includes(c.id) && seleccion.length >= 100)} onChange={() => toggle(c.id)} /></td><td>{c.paciente_nombre}</td><td>{c.fecha} {String(c.hora_inicio || '').slice(0, 5)}</td><td>{c.servicio_nombre}</td><td>{c.estado}</td><td>{c.pagado ? 'Pagada' : DINERO(saldo(c))}</td><td>{motivo || 'Elegible'}</td></tr>; })}</tbody></table></div>
+        <div className="mt-4 flex flex-wrap items-end gap-3"><span className="self-center text-sm">{seleccion.length}/100 seleccionadas</span><button type="button" onClick={seleccionarElegibles} disabled={!elegibles.length || ocupado} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 disabled:opacity-50">Seleccionar elegibles</button>{accion === 'cobrar' && <><label className="text-xs font-bold text-slate-600">Método<select className={`${CAMPO} mt-1 min-w-40`} value={metodo} onChange={e => setMetodo(e.target.value)}><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select></label><label className="text-xs font-bold text-slate-600">Fecha de pago<input type="date" className={`${CAMPO} mt-1`} value={fechaPago} onChange={e => setFechaPago(e.target.value)} /></label></>}<button disabled={ocupado || !seleccion.length} onClick={procesar} className={accion === 'cobrar' ? BOTON : 'rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50'}>{ocupado ? 'Procesando...' : accion === 'cobrar' ? 'Cobrar seleccionadas' : 'Eliminar seleccionadas'}</button></div>
         <div className="mt-4"><Mensaje error={error} mensaje={mensaje} /></div>
     </Bloque>;
 }
 
 export function ControlOperativoView({ role }) {
     const admin = role === 'admin';
-    const opciones = [['ocupacion', 'Ocupación semanal'], ...(admin ? [['comisiones', 'Comisiones y tarifas'], ['masivo', 'Acciones masivas'], ['bitacora', 'Bitácora de agenda']] : [])];
+    const opciones = [['ocupacion', 'Ocupación semanal'], ...(admin ? [['comisiones', 'Comisiones y tarifas'], ['masivo', 'Cobro y eliminación masiva'], ['bitacora', 'Bitácora de agenda']] : [])];
     const [tab, setTab] = useState('ocupacion');
     return <main className="min-h-0 flex-1 overflow-auto bg-[#f6f8fc] p-4 sm:p-6"><div className="mx-auto max-w-7xl space-y-4">
         <header className="rounded-3xl bg-gradient-to-r from-[#071d44] to-[#1746D1] p-5 text-white"><h2 className="text-2xl font-black">Control operativo</h2><p className="mt-1 text-sm text-blue-100">Ocupación, comisiones, movimientos de agenda y operaciones masivas.</p></header>
