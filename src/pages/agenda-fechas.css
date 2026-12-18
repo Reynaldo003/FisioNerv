@@ -1,0 +1,91 @@
+.pub-booking-date-search {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 14px;
+  border: 1px solid rgba(100, 116, 139, 0.24);
+  border-radius: 14px;
+}
+.pub-booking-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pub-booking-month-nav strong {
+  text-transform: capitalize;
+}
+.pub-booking-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pub-booking-date-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.pub-booking-date-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  min-height: 44px;
+  border: 1px solid rgba(100, 116, 139, 0.32);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.pub-booking-week-header {
+  margin-top: 14px;
+}
+.pub-booking-month-search {
+  margin: 14px 0 20px;
+}
+.pub-booking-month-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.pub-booking-month-caption {
+  margin: 12px 0 8px;
+  font-size: 0.85rem;
+}
+.pub-booking-free-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.pub-booking-free-dates button {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.pub-booking-free-dates button:hover {
+  border-color: currentColor;
+}
+.pub-booking-free-dates strong {
+  font-size: 0.85rem;
+}
+.pub-booking-free-dates small {
+  font-size: 0.75rem;
+}
+@media (max-width: 480px) {
+  .pub-booking-date-fields,
+  .pub-booking-free-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

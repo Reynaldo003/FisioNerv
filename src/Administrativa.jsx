@@ -892,9 +892,6 @@ export default function Administrativa() {
                                     Nueva cita
                                 </button>
                             )}
-                            <button type="button" className="relative grid h-11 w-11 place-items-center rounded-2xl border border-white/20 bg-white/10">
-                                <Bell className="h-5 w-5" />
-                            </button>
                             <button
                                 type="button"
                                 aria-label="Abrir mi perfil"
